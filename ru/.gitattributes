@@ -1,0 +1,13 @@
+# Windows-скрипты должны оставаться с переводами строк CRLF, иначе .bat и PowerShell 5.1 могут сломаться
+*.bat  text eol=crlf
+*.ps1  text eol=crlf
+
+*.html text eol=lf
+*.js   text eol=lf
+*.md   text eol=lf
+*.py   text eol=lf
+*.json text eol=lf
+
+*.png  binary
+*.jpg  binary
+*.gif  binary

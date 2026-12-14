@@ -1,0 +1,874 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="app-id" content="music-shelf">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Learn languages with songs</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600&family=Roboto+Mono:wght@400;500&display=swap">
+<style>
+/* Look: deep teal page with a faint grid; cream list; coral play buttons; Manrope + mono captions.
+   Layout: left menu; right: sticky player with the song list right under it.
+   One rule per thing: this sheet was rebuilt from many patches, so look here before adding an override at the end. */
+:root{
+  --surface:#ffffff; --paper:#fffaf1; --sand:#f1eadb; --cream:#fff8eb;
+  --fg:#153f3a; --ink:#123f3a; --muted:#58706c; --muted-3:#58706c; --link:#a45b3e;
+  --line:rgb(21 63 58 / .10); --accent:#ff7049; --accent-ink:#173f3a; --teal:#0b675e; --apricot:#f0aa63;
+  --badge-bg:rgb(255 112 73 / .15); --badge:#a84e34; --now:#cdf0eb; --mint-text:#a8ddd6;
+  --page:linear-gradient(rgb(255 255 255 / .025) 1px,transparent 1px),linear-gradient(90deg,rgb(255 255 255 / .025) 1px,transparent 1px),
+        radial-gradient(circle at 22% 0%,#156a61 0%,#0d4f49 38%,#0a3c37 70%,#072e2a 100%);
+  --page-size:48px 48px,48px 48px,auto;
+  /* "metal": light from above, every plate has a light top edge and a soft shadow below */
+  --rim:inset 0 1px 0 rgb(255 255 255 / .9),inset 0 -1px 0 rgb(21 63 58 / .12),0 1px 2px rgb(0 0 0 / .22),0 16px 14px -14px rgb(0 0 0 / .45);
+  --rim-dark:inset 0 1px 0 rgb(255 255 255 / .07),0 1px 2px rgb(0 0 0 / .3),0 16px 14px -14px rgb(0 0 0 / .55);
+  --font:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"Roboto Mono",ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);background-size:var(--page-size);background-attachment:fixed;
+  color:var(--fg);font-family:var(--font);font-size:14px;line-height:1.4;min-height:100vh}
+svg{display:block;flex:none}
+[hidden]{display:none!important}
+.wrap{display:grid;grid-template-columns:236px minmax(0,1fr);gap:22px;max-width:1240px;margin:0 auto;padding:0 16px}
+.side{position:sticky;top:0;align-self:start;max-height:100vh;overflow:auto;overflow-x:hidden;padding:16px 2px 20px;display:flex;flex-direction:column;gap:11px;
+  scrollbar-width:thin;scrollbar-color:rgb(255 248 235 / .25) transparent}
+.main{min-width:0;padding-bottom:40px}
+
+/* brand: apricot diamond + the only heading, an apricot mono caption; room on the right for the search icon */
+.brand{display:flex;align-items:center;gap:10px;margin-bottom:2px;padding-right:44px}
+.logo{display:grid;place-items:center;width:22px;height:22px;margin:3px;border-radius:6px;background:var(--apricot);transform:rotate(45deg);flex:none}
+.logo span{transform:rotate(-45deg);font:600 12px var(--font);color:#123f3a}
+.kicker{margin:0;font:600 13px var(--mono);text-transform:uppercase;letter-spacing:.14em;color:var(--apricot)}
+.demo-note{margin:0;padding:8px 10px;border-radius:12px;background:rgb(255 112 73 / .16);border:1px solid rgb(255 112 73 / .4);color:var(--cream);font-size:12px;line-height:1.4}
+
+/* sections: plain menu items in light text; the open one is cream with a coral dot */
+.tabs{display:flex;flex-direction:column;gap:2px;margin:2px 0 0}
+.tab{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;font:500 14px var(--font);border:0;background:transparent;color:#cfe9e4;padding:7px 10px;border-radius:11px;cursor:pointer;transition:background-color .2s,color .2s}
+.tab:hover{background:rgb(255 248 235 / .09);color:var(--cream)}
+.tab .n{font:400 11.5px var(--mono);color:#8fc9c0}
+.tab[aria-current="true"]{background:linear-gradient(#fffaf0,var(--cream));box-shadow:var(--rim);color:var(--ink);font-weight:600}
+.tab[aria-current="true"] .n{color:var(--muted-3)}
+.tab[aria-current="true"]>span:first-child::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin-right:8px;vertical-align:2px}
+
+/* search: a magnifier at the right of the heading row; it opens a field above the sections; icon and field are a light veil over the page */
+.sbox{position:relative}
+.sbox:not(.open){position:absolute;top:13px;right:2px}
+.sbox:not(.open) .search,.sbox:not(.open) .qx{display:none}
+.sbox .sbtn{display:none}
+.sbox:not(.open) .sbtn{display:inline-flex;width:34px;height:34px;border-radius:11px;background:rgb(255 248 235 / .1);color:#cfe9e4}
+.sbox:not(.open) .sbtn:hover{background:rgb(255 248 235 / .16);color:var(--cream)}
+.search{width:100%;font:13.5px var(--font);padding:8px 36px 8px 33px;border-radius:13px;border:1px solid transparent;color:var(--cream);
+  background:rgb(255 248 235 / .1) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a8ddd6' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 11px 50% / 15px}
+.search::placeholder{color:#a8ddd6}
+.search:focus{background-color:rgb(255 248 235 / .14)}
+.search::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
+/* clear button: a ✕ inside the field, only while something is typed */
+.qx{position:absolute;top:50%;right:5px;transform:translateY(-50%);display:inline-flex;align-items:center;justify-content:center;
+  width:26px;height:26px;padding:0;border:0;border-radius:8px;background:transparent;color:#a8ddd6;cursor:pointer}
+.qx:hover{background:rgb(255 248 235 / .14);color:var(--cream)}
+.search:placeholder-shown+.qx{display:none}
+
+/* note tools and the tag cloud under the sections */
+.tools{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.tools .msg{flex-basis:100%;color:var(--mint-text);font-size:12px;line-height:1.4}
+.tools .msg:empty{display:none}
+.tools .tool{width:34px;height:34px;border-radius:11px;background:rgb(255 248 235 / .1);color:#cfe9e4}
+.tools .tool:hover{background:rgb(255 248 235 / .16);color:var(--cream)}
+.tools .msg .btn{background:transparent;border-color:rgb(255 248 235 / .3);color:var(--cream)}
+.tools .msg .btn:hover{background:rgb(255 248 235 / .1);border-color:rgb(255 248 235 / .55);color:#fff}
+.tools .msg .lyr{font:500 12px var(--font)}
+.cloud{display:flex;flex-wrap:wrap;align-items:center;gap:3px 10px;font-size:12.5px;color:var(--mint-text)}
+.cloud:empty{display:none}
+
+/* player: the rounded video on the page; under it the title bar in light text, its title on the same line as song titles */
+.player{position:sticky;top:0;z-index:5;padding:14px 0 6px;background:var(--page);background-size:var(--page-size);background-attachment:fixed}
+.screen{position:relative;width:100%;aspect-ratio:16/9;max-height:42vh;background:linear-gradient(#0f3a36,#092a27);box-shadow:var(--rim-dark);overflow:hidden;border-radius:11px}
+.screen.sized{aspect-ratio:auto;max-height:none;height:var(--sh)}
+.screen iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.idle{position:absolute;inset:0;display:grid;place-items:center;color:#a8ddd6;text-align:center;padding:16px;font:500 12.5px var(--mono);text-transform:uppercase;letter-spacing:.14em}
+.screen:not(.sized):has(.idle){max-height:26vh}
+.grip{height:9px;margin-top:-1px;display:grid;place-items:center;cursor:ns-resize;touch-action:none}
+.grip span{width:38px;height:4px;border-radius:9px;background:rgb(255 248 235 / .5);transition:background-color .2s,width .2s}
+.grip:hover span,.grip:focus-visible span,body.resizing .grip span{background:var(--accent);width:52px}
+.grip:focus-visible{outline:none}
+body.resizing{cursor:ns-resize;user-select:none}
+body.resizing iframe{pointer-events:none}
+.bar{display:flex;align-items:center;gap:3px;margin-top:-7px;padding:0 0 0 69px;position:relative;pointer-events:none}
+.bar .btn{pointer-events:auto}
+.now{flex:1;min-width:0;font-weight:600;font-size:13px;color:var(--cream);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.now small{color:var(--mint-text);font-weight:400;font-size:12.5px}
+.now small::before{content:" · "}
+.bar .ico{color:#cfe9e4}
+.bar .ico:hover{background:rgb(255 248 235 / .1);color:#fff}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;gap:4px;font:500 12px var(--font);text-decoration:none;border:1px solid var(--line);background:var(--surface);color:var(--muted-3);cursor:pointer;padding:4px 10px;border-radius:999px;white-space:nowrap;line-height:1.2;transition:background-color .2s,color .2s,border-color .2s}
+.btn:hover{color:var(--ink);border-color:color-mix(in srgb,var(--fg) 25%,transparent)}
+.ico{justify-content:center;width:28px;height:28px;padding:0;border-color:transparent;background:transparent;color:var(--muted-3)}
+.ico:hover{background:var(--sand);border-color:transparent}
+.ico.yt{width:auto;padding:0 7px;gap:3px}
+.play{background:var(--ink);border-color:var(--ink);color:var(--cream)}
+.play:hover{color:var(--cream);filter:brightness(1.15)}
+.ico.play{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.ico.play:hover{background:var(--accent);color:var(--accent-ink);filter:brightness(1.06)}
+.lyr{font:500 11.5px var(--mono)}
+.lyr.need{border-style:dashed;color:var(--muted)}
+.x{font-size:13px;color:var(--muted)}
+.btn:focus-visible,.tab:focus-visible,.search:focus-visible,.helpbtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.qx:focus-visible,.note:focus-visible,.tag:focus-visible,.tagx:focus-visible,.helpx:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+
+/* song list: one line per song on a wide list; a narrow list (any window) gets two lines per song */
+.list{list-style:none;margin:0;padding:0;background:linear-gradient(#fffaf0,var(--cream) 60px);box-shadow:inset 0 1px 0 rgb(255 255 255 / .9),0 16px 14px -14px rgb(0 0 0 / .45);border-radius:11px;overflow:hidden;container-type:inline-size;container-name:songs}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:3px 10px;padding:5px 8px;border-top:1px solid var(--line);scroll-margin-top:var(--ph,0px)}
+.row:first-child{border-top:0}
+.row.playing{background:var(--now)}
+.num{flex:none;width:31px;margin-left:-8px;margin-right:-10px;color:var(--muted);font:400 11px var(--mono);text-align:center}
+/* play column: YouTube-logo shaped button right before the title */
+.row>.play,.row>.yt.need{flex:none;width:28px;height:20px;padding:0;border-radius:6px;justify-content:center}
+.row>.yt.need{background:transparent;border-color:transparent}
+.row>.yt.need:hover{background:var(--sand)}
+/* title and artist in one dark colour; a long title is cut with an ellipsis instead of pushing the buttons down */
+.meta{flex:1 1 0;max-width:60%;min-width:0;display:flex;align-items:baseline;gap:7px;white-space:nowrap;overflow:hidden}
+.t{font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0}
+.a{color:var(--ink);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0}
+.row.playing .t,.row.playing .a,.meta.click:hover .t,.meta.click:hover .a{color:var(--teal)}
+.meta.click{cursor:pointer}
+.meta.click:hover .t{text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--teal) 35%,transparent);text-underline-offset:3px}
+.demo{flex:none;padding:1px 7px;border-radius:999px;background:var(--badge-bg);color:var(--badge);font:500 10.5px var(--mono);align-self:center}
+.acts{display:flex;align-items:center;gap:4px;flex:none}
+.acts .x{position:relative;left:4px} /* the hide button 4px closer to the right edge */
+.note{flex:0 1 170px;min-width:110px;margin-left:auto;font:12.5px var(--font);padding:4px 10px;border-radius:10px;border:1px solid rgb(21 63 58 / .3);background:#fff;color:var(--fg)}
+.note::placeholder{color:var(--muted)}
+.list .btn:not(.ico){background:#fff;border-color:rgb(21 63 58 / .3)}
+.list :focus-visible{outline-color:var(--teal)}
+.empty{padding:20px;text-align:center;color:var(--muted)}
+/* two-line rows: title, artist and badge on line 1; tags, note, lyrics and hide buttons on line 2.
+   Padding 9/5 puts the title and the note exactly where a one-line row has them, so nothing jumps at the switch */
+@container songs (max-width:760px){
+  .row{padding-top:9px;padding-bottom:5px;row-gap:5px}
+  .meta{max-width:none;flex:1 1 calc(100% - 80px)}
+  .t{flex-shrink:0;max-width:calc(100% - 76px)}
+  .tags{order:2;flex-basis:100%;padding-left:61px}
+  .note{order:3;flex:1 1 0;min-width:0;margin-left:61px}
+  .acts{order:4}
+  .lyrbox{order:5}
+  .demo{width:8px;height:8px;padding:0;font-size:0;background:var(--accent);opacity:.7}
+}
+
+/* lyrics: right under the song line; copy icons and the source link float top-right, the text starts at once */
+.lyrbox{flex-basis:100%;position:relative;margin:0 0 3px}
+.lyrbox iframe{width:100%;height:min(60vh,520px);border:1px solid var(--line);border-radius:14px;background:#fff;margin-top:20px}
+.lyrbox>a{position:absolute;top:3px;right:10px;color:var(--muted);font:11px var(--mono);text-decoration:none}
+.lyrtext{max-height:min(54vh,560px);overflow:auto;padding:7px 8px 10px 14px;border:1px solid var(--line);border-radius:14px;background:var(--paper);color:var(--muted);font-size:13px}
+.lyrhd{grid-column:1 / -1;position:sticky;top:0;height:0;z-index:1}
+.lyrhd .ico{position:absolute;top:-4px;width:24px;height:24px;background:var(--paper)}
+.lyrhd .ico:hover{background:var(--sand)}
+.lyrhd .c0{right:calc(50% + 7px)}
+.lyrhd .c1,.lyrcols.one .lyrhd .c0{right:-6px}
+.lyrsrc{display:block;width:max-content;margin:6px 0 0 auto;color:var(--muted);font:11px var(--mono);text-decoration:none}
+.lyrsrc:hover,.lyrbox>a:hover{color:var(--link);text-decoration:underline}
+.lyrcols{display:grid;grid-template-columns:1fr 1fr;column-gap:22px;row-gap:1px;font-size:13.5px;line-height:1.45;font-weight:400}
+.lyrcols .gap{grid-column:1 / -1;height:8px}
+.lyrcols.one{grid-template-columns:1fr}
+.lyrcols .o,.lyrcols .tr{color:var(--fg)}
+
+/* tags: links next to the song name; a click filters the section by that tag */
+.tags{display:flex;flex-wrap:wrap;gap:0 8px;min-width:0;flex:0 1 auto}
+.tagw{display:inline-flex;align-items:center;min-width:0;max-width:100%}
+.tag{font:500 12.5px var(--font);color:var(--link);background:transparent;border:0;padding:1px 0;cursor:pointer;overflow-wrap:anywhere;text-align:left;min-width:0;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--link) 35%,transparent);text-underline-offset:3px}
+.tag:hover{text-decoration-color:currentColor}
+.tag.on{background:var(--ink);color:var(--cream);text-decoration:none;border-radius:999px;padding:1px 8px}
+.tag .n{color:var(--muted);font:400 11px var(--mono);margin-left:3px}
+.tagx{font:12px var(--font);color:var(--muted);background:transparent;border:0;cursor:pointer;padding:2px 4px;margin-left:1px;border-radius:6px;opacity:.7}
+.tagx:hover{opacity:1;background:var(--sand);color:var(--fg)}
+/* the cloud sits on the dark page */
+.cloud .tag{color:var(--apricot);text-decoration-color:rgb(240 170 99 / .4)}
+.cloud .tag .n{color:#8fc9c0}
+.cloud .tag.on{background:var(--cream);color:var(--ink)}
+.cloud .tag.on .n,.tag.on .n{color:inherit;opacity:.75}
+.cloud .tagx{color:var(--mint-text);opacity:1}
+.cloud .tagx:hover{background:rgb(255 248 235 / .1);color:var(--cream)}
+
+/* sample banner “?” and the full-page help window */
+.helpbtn{float:right;margin:-2px -2px 4px 8px;width:24px;height:24px;padding:0;border-radius:50%;border:0;cursor:pointer;
+  background:var(--cream);color:var(--ink);font:700 14px/24px var(--font);text-align:center}
+.helpbtn:hover{background:#fff}
+.help{width:min(680px,calc(100vw - 24px));max-height:calc(100dvh - 24px);margin:auto;padding:26px 30px 24px;border:0;border-radius:20px;
+  background:var(--cream);color:var(--fg);font-size:14.5px;line-height:1.55;overflow:auto;overscroll-behavior:contain}
+.help::backdrop{background:rgb(6 30 28 / .72)}
+.help h2{margin:0 36px 10px 0;font-size:21px;color:var(--ink)}
+.help h3{margin:20px 0 6px;font-size:15.5px;color:var(--ink)}
+.help p{margin:0 0 8px}
+.help ul,.help ol{margin:0 0 8px;padding-left:22px}
+.help li{margin:0 0 6px}
+.help code{font:12.5px var(--mono);background:#fff;border:1px solid var(--line);border-radius:6px;padding:1px 5px;overflow-wrap:anywhere}
+.prompt{display:flex;align-items:flex-start;gap:8px;margin:6px 0 4px;padding:8px 8px 8px 12px;background:#fff;border:1px solid rgb(21 63 58 / .3);border-radius:10px;font:13px/1.5 var(--mono)}
+.prompt span{flex:1;min-width:0;overflow-wrap:anywhere}
+@media (max-width:760px){.prompt{font-size:12px;padding-left:10px}}
+.prompt .btn{flex:none}
+.helpok{display:flex;justify-content:flex-end;margin-top:14px}
+.helpok .btn{padding:8px 22px;font-size:14px}
+.helpfile{padding:8px 12px;border-radius:12px;background:rgb(255 112 73 / .14);border:1px solid rgb(255 112 73 / .4)}
+.helpx{position:sticky;top:0;float:right;margin:-12px -16px 0 0;width:34px;height:34px;padding:0;border:0;border-radius:11px;
+  display:inline-flex;align-items:center;justify-content:center;background:var(--cream);color:var(--muted);cursor:pointer;z-index:1}
+.helpx:hover{background:var(--sand);color:var(--ink)}
+
+/* small screens: the menu goes on top, sections in a row */
+@media (max-width:760px){
+  .wrap{display:block;padding:0 10px}
+  .side{position:relative;max-height:none;padding:12px 0 4px;gap:8px}
+  .sbox:not(.open){top:9px;right:0}
+  .tabs{flex-direction:row;flex-wrap:wrap;gap:4px}
+  .tab{width:auto;padding:5px 10px;background:rgb(255 248 235 / .09)}
+  .player{padding-top:6px}
+  .screen{max-height:30vh}
+  .lyrcols{column-gap:12px;font-size:12.5px}
+  .lyrtext{padding-top:26px}
+  .lyrhd .ico{top:-24px}
+  .help{padding:20px 18px 18px;font-size:14px;border-radius:16px}
+  .helpx{margin:-8px -8px 0 0}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <aside class="side">
+    <div class="brand"><span class="logo" aria-hidden="true"><span>♪</span></span><h1 class="kicker">Songs &amp; languages</h1></div>
+    <p class="demo-note" id="demo" hidden><button class="helpbtn" id="helpbtn" type="button" title="How to use the shelf" aria-label="How to use the shelf" aria-haspopup="dialog" aria-controls="help">?</button><span id="demotxt"></span></p>
+    <div class="sbox" id="sbox"><button class="btn ico sbtn" id="qbtn" type="button" title="Search by title, artist and tags" aria-label="Open search" aria-controls="q" aria-expanded="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button><input class="search" id="q" type="search" placeholder="Find a song or #tag" aria-label="Search" title="Search by title, artist and tags"><button class="qx" id="qx" type="button" title="Clear search" aria-label="Clear search"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <nav class="tabs" id="tabs" aria-label="Sections"></nav>
+    <div class="tools">
+      <button class="btn ico tool" id="copy" type="button" aria-label="Copy the notes of this section" title="Copy the notes of this section&#10;The songs of the open section that have a note or tags go to the clipboard, one line per song: “Title - Artist (note) #tags”. Handy to paste into a document or a chat"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h4"/></svg></button>
+      <button class="btn ico tool" id="copyall" type="button" aria-label="Copy the notes of all sections" title="Copy the notes of all sections&#10;Like the button next to it, but from every section at once: songs with notes and tags, grouped by section name"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 12 10 5 10-5"/><path d="m2 17 10 5 10-5"/></svg></button>
+      <button class="btn ico tool" id="totags" type="button" aria-label="Turn notes into tags" title="Turn notes into tags&#10;Every word of the notes in all sections becomes a tag, and the notes are cleared. Repeats are not added. Click a tag and only its songs stay in the list. For one song, Enter in its note field does the same"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></button>
+      <span class="msg" id="msg" role="status"></span></div>
+    <div class="cloud" id="cloud"></div>
+  </aside>
+<dialog class="help" id="help" aria-labelledby="helpttl">
+  <button class="helpx" id="helpx" type="button" title="Close" aria-label="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  <h2 id="helpttl">How to use the shelf</h2>
+  <p>This is your own player for learning languages with songs. The video plays from YouTube, and under it the lyrics open with an English translation, line by line. Everything runs on your computer, with no sign-up and no ads.</p>
+  <p class="helpfile" id="helpfile" hidden><b>You opened the page as a file,</b> so some features are off for now. What to do is at the end.</p>
+
+  <h3>Try it on the samples</h3>
+  <ul>
+    <li>Press ▶ next to any song and it plays. Then the songs go on one after another, like a playlist.</li>
+    <li>Click a song title and its lyrics open under it with the translation. The ⧉ icon in the corner of a column copies it to the clipboard.</li>
+    <li>The video can be made smaller: drag the strip under it upwards.</li>
+    <li>Type a few words in a song's “Note” field, for example <i>learn A2</i>, and press Enter. They become tags. Click a tag and only the songs with it stay in the list.</li>
+  </ul>
+
+  <h3>Make a shelf of your own songs</h3>
+  <ol>
+    <li><b>Download the whole shelf folder</b> and unzip it, for example to <code>C:\music</code>. If this page is already open from such a folder, skip this step.</li>
+    <li><b>Open the folder in an AI assistant that can change files and go online by itself:</b> Claude Code, Codex (OpenAI), Cursor, Gemini CLI or GitHub Copilot in agent mode. An ordinary chat in the browser will not do: it cannot change files on your computer.</li>
+    <li><b>Send it</b> this sentence followed by your list of songs:<div class="prompt"><span id="prompttxt">Read PLAN.md in full and make a music shelf from my list:</span><button class="btn" id="promptcopy" type="button" title="Copy the sentence to the clipboard">Copy</button></div> Any form works: plain text, a playlist screenshot, a photo of a page or a link to a YouTube playlist. Say which language you are learning.</li>
+    <li><b>Wait.</b> The assistant finds a video and lyrics with a translation for every song, sorts the songs by language and removes the samples. It usually takes a few minutes.</li>
+    <li><b>Run “Start music.bat”</b> with a double click (on a Mac, “Start music.command”). If the page is already open through it, just reload it (F5).</li>
+  </ol>
+  <p>To add songs later, send the assistant a new list. It adds them to the shelf without duplicates.</p>
+
+  <h3>If you opened index.html with a double click</h3>
+  <p>Then the page runs without its small server, and some features are missing:</p>
+  <ul>
+    <li>lyrics from most sites do not load; a link to the song's page is shown instead;</li>
+    <li>notes and tags are kept only in this browser, not in files in the folder.</li>
+  </ul>
+  <p>To make everything work, close this tab and run “Start music.bat” (on a Mac, “Start music.command”). On Windows 10 and 11 there is nothing to install; a Mac needs Python 3.</p>
+  <form method="dialog" class="helpok"><button class="btn play">Got it</button></form>
+</dialog>
+
+  <main class="main">
+    <div class="player" id="player"><div class="card">
+      <div class="screen" id="screen"><div class="idle">Press ▶ next to any song</div></div>
+      <div class="grip" id="grip" role="separator" aria-orientation="horizontal" aria-label="Video height" aria-valuemin="120" aria-valuenow="0" aria-valuetext="normal" tabindex="0" title="Drag up or down to resize the video. Double click: normal size"><span></span></div>
+      <div class="bar">
+        <div class="now" id="now">Nothing is playing</div>
+        <button class="btn ico" id="prev" title="Previous song" aria-label="Previous song"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+        <button class="btn ico" id="next" title="Next song" aria-label="Next song"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+        <a class="btn ico yt" id="ext" href="#" target="_blank" rel="noopener" title="Open on YouTube" aria-label="Open on YouTube" hidden><svg viewBox="0 0 24 24" width="19" height="14"><rect x="1" y="4" width="22" height="16" rx="5" fill="#f00"/><path d="M10 8.5v7l6-3.5z" fill="#fff"/></svg><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
+      </div>
+    </div></div>
+    <ol class="list" id="list"></ol>
+  </main>
+</div>
+<script src="https://www.youtube.com/iframe_api" async></script>
+<!-- songs.js holds const SECTIONS (all tabs and songs); index.html holds only the code -->
+<script src="songs.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const ICON = {"play": "<svg viewBox=\"0 0 24 24\" width=\"12\" height=\"12\" fill=\"currentColor\"><path d=\"M7 4v16l13-8z\"/></svg>", "prev": "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\"><path d=\"M6 5h2v14H6zM20 5v14L9 12z\"/></svg>", "next": "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\"><path d=\"M16 5h2v14h-2zM4 5v14l11-7z\"/></svg>", "yt": "<svg viewBox=\"0 0 24 24\" width=\"19\" height=\"14\"><rect x=\"1\" y=\"4\" width=\"22\" height=\"16\" rx=\"5\" fill=\"#f00\"/><path d=\"M10 8.5v7l6-3.5z\" fill=\"#fff\"/></svg>", "out": "<svg viewBox=\"0 0 24 24\" width=\"11\" height=\"11\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5\"/></svg>", "copy": "<svg viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linejoin=\"round\"><rect x=\"9\" y=\"9\" width=\"12\" height=\"12\" rx=\"2\"/><path d=\"M5 15V5a2 2 0 0 1 2-2h10\"/></svg>"};
+let current = SECTIONS[0].id, playing = null, openLy = null; // {sec, i}
+let ytp = null; // YT.Player when the YouTube IFrame API has loaded, otherwise a plain iframe is used
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// saved data: an object or nothing (blocked storage, broken or "null" value)
+const loadObj = k => { try { const v = JSON.parse(localStorage.getItem(k) || '{}'); return v && typeof v==='object' && !Array.isArray(v) ? v : {}; } catch(e) { return {}; } };
+const ytSearch = s => 'https://www.youtube.com/results?search_query='+encodeURIComponent(s.t+' '+s.a);
+// Where a song's lyrics come from, each with an English translation line by line: sl Songlations (Spanish songs),
+// cc Color Coded Lyrics (Korean and Japanese songs), lc La Coccinelle (English songs with a French translation),
+// lb Lyrical Brazil (Brazilian songs), da “Fabrizio De André in English” (his Italian songs), vg Vagalume (English songs
+// with a Portuguese translation), ly lyrsense and am amalgama-lab (English songs with a Russian translation);
+// lr is an LRCLIB id: the original only. With none of them, a Genius search link. The text itself is never stored here.
+const SRC = {sl:'songlations', cc:'colorcoded', lc:'lacoccinelle', lb:'lyricalbrazil', da:'deandre', vg:'vagalume', ly:'lyrsense', am:'amalgama', lr:'lrclib'};
+const srcOf = s => s.tx ? 'tx' : Object.keys(SRC).find(k => s[k]) || null;
+// songs with a translation first, then original-only lyrics (lrclib), search-link-only ones last
+const rank = s => s.lr ? 1 : srcOf(s) ? 0 : 2;
+const srcUrl = (k, s) => ({sl:'https://songlations.com/'+s.sl+'/', cc:'https://colorcodedlyrics.com/'+s.cc+'/',
+  lc:'https://www.lacoccinelle.net/'+s.lc+'.html', lb:'https://lyricalbrazil.com/'+s.lb+'/',
+  da:'https://deandretranslated.blogspot.com/'+s.da+'.html', vg:'https://www.vagalume.com.br/'+s.vg+'-traducao.html', ly:'https://lyrsense.com/'+s.ly, am:'https://www.amalgama-lab.com/songs/'+s.am+'.html',
+  lr:'https://lrclib.net/api/get/'+s.lr})[k];
+const genius = s => 'https://genius.com/search?q='+encodeURIComponent(s.t.replace(/\(.*?\)/g,'')+' '+s.a);
+const sec = id => SECTIONS.find(x=>x.id===id);
+let NOTES = loadObj('music-notes');
+const key = s => s.t + ' | ' + s.a;
+const getNote = s => NOTES[key(s)] || '';
+// Notes: kept in the browser and, when opened via server.ps1, in notes.json next to the page
+let noteTimer = null;
+function saveNotes(now){
+  try { localStorage.setItem('music-notes', JSON.stringify(NOTES)); } catch(e) {}
+  clearTimeout(noteTimer);
+  const post = ()=>fetch('/notes', {method:'POST', body:JSON.stringify(NOTES, null, 1)}).catch(()=>{});
+  if(location.protocol.startsWith('http')) { if(now) post(); else noteTimer = setTimeout(post, 400); }
+}
+function setNote(s, v){
+  v = v.trim(); if(v) NOTES[key(s)] = v; else delete NOTES[key(s)];
+  saveNotes(); updateMsg();
+}
+// Tags: every word of a note becomes a tag (button “Turn notes into tags” or Enter in the field), the note is then cleared.
+// Kept like notes: in the browser and, via server.ps1, in tags.json. Key is the song (title | artist), so a song
+// in two tabs shares its tags. A click on a tag shows only the songs with it; the player then follows that list.
+let TAGS = loadObj('music-tags');
+let tagFilter = '';
+const getTags = s => TAGS[key(s)] || [];
+// Letters that look the same in both alphabets: a word typed half in the wrong layout ("pок" with a Latin p)
+// is brought to its main alphabet, otherwise it would become a second, look-alike tag
+const LAT2CYR = {a:'а',c:'с',e:'е',o:'о',p:'р',x:'х',y:'у',k:'к'};
+const CYR2LAT = Object.fromEntries(Object.entries(LAT2CYR).map(([l,c])=>[c,l]));
+const oneScript = part => {
+  const cyr = (part.match(/[а-яё]/g)||[]).length, lat = (part.match(/[a-z]/g)||[]).length;
+  if(!cyr || !lat) return part;
+  return cyr >= lat ? part.replace(/[aceopxyk]/g, c=>LAT2CYR[c]) : part.replace(/[асеорхук]/g, c=>CYR2LAT[c]);
+};
+// words of any alphabet (with combining marks, so Sanskrit/Hindi words stay whole) and emoji; a hyphen, dash,
+// underscore or apostrophe inside a word keeps it whole (хип-хоп, lo-fi, rock–n–roll → rock-n-roll, rock'n'roll);
+// one-letter words ("и", "n") are skipped, except digits and emoji
+const W = '[\\p{L}\\p{N}\\p{M}\\p{Extended_Pictographic}\\u200d\\ufe0f]';
+const TAG_RE = new RegExp(`${W}+(?:['’\\-–—_]${W}+)*`, 'gu');
+const parseTags = text => (text.normalize('NFC').toLowerCase().match(TAG_RE) || [])
+  .map(w => w.replace(/’/g,"'").replace(/[–—_]/g,'-').split(/(['\-])/).map(oneScript).join(''))
+  .filter(w => [...w.replace(/\p{M}/gu,'')].length > 1 || /[\p{N}\p{Extended_Pictographic}]/u.test(w));
+function addTags(k, words){
+  const have = TAGS[k] || [], add = [];
+  for(const w of words) if(!have.includes(w) && !add.includes(w)) add.push(w);
+  if(add.length) TAGS[k] = [...have, ...add];
+  return add.length;
+}
+// Saving: only the songs changed here are written over the current tags.json, so another browser tab or a page on
+// another port does not wipe tags it has not seen. One save at a time, so an older one never lands last.
+// When the server answers, tags.json is the truth; this browser's copy only seeds an empty file (first run).
+let tagsDirty = new Set(), tagsBusy = false, tagsAgain = false;
+const storeTags = () => { try { localStorage.setItem('music-tags', JSON.stringify(TAGS)); } catch(e) {} };
+const sameTags = (a, b) => Object.keys(a).length===Object.keys(b).length && Object.keys(a).every(k => JSON.stringify(a[k])===JSON.stringify(b[k]));
+function saveTags(keys){
+  keys.forEach(k => tagsDirty.add(k));
+  storeTags(); syncTags();
+}
+async function syncTags(first){
+  if(!location.protocol.startsWith('http')) return;
+  if(tagsBusy){ tagsAgain = true; return; }
+  tagsBusy = true;
+  try { do {
+    tagsAgain = false;
+    const r = await fetch('/tags'); if(!r.ok) return; // an old server.ps1 without /tags: keep this browser's copy
+    let file = await r.json(); if(!file || typeof file!=='object' || Array.isArray(file)) file = {};
+    if(first && !Object.keys(file).length) Object.keys(TAGS).forEach(k => tagsDirty.add(k));
+    first = false;
+    const keys = [...tagsDirty]; tagsDirty.clear();
+    const apply = ks => { for(const k of ks){ if(TAGS[k]) file[k] = TAGS[k]; else delete file[k]; } };
+    apply(keys);
+    if(keys.length){
+      const p = await fetch('/tags', {method:'POST', body:JSON.stringify(file, null, 1)});
+      if(!p.ok){ keys.forEach(k => tagsDirty.add(k)); return; }
+    }
+    apply(tagsDirty); // changed here while the save was on its way
+    const differs = !sameTags(file, TAGS);
+    TAGS = file; storeTags();
+    if(differs) refresh();
+  } while(tagsAgain); } catch(e) {} finally { tagsBusy = false; }
+}
+// another browser tab may have changed tags meanwhile
+window.addEventListener('focus', () => syncTags());
+// redraw without losing the cursor in a note field or the search box
+function refresh(focusId){
+  const a = document.activeElement, id = focusId || (a && a.id), s = a && a.selectionStart, e = a && a.selectionEnd;
+  renderTabs(); renderList(); updateMsg();
+  const b = id && $(id);
+  if(b && b !== document.activeElement){ b.focus(); if(!focusId) try { b.setSelectionRange(s, e); } catch(x) {} }
+}
+// notes of the given songs (all notes when no keys are given) turn into tags; a note with nothing that can be
+// a tag ("!!!") stays as it is. Returns [new tags, songs that got some, notes left as they were]
+function notesToTags(keys){
+  let added = 0, songs = 0, kept = 0; const changed = [];
+  for(const k of keys || Object.keys(NOTES)){
+    if(!NOTES[k]) continue;
+    const words = parseTags(NOTES[k]);
+    if(!words.length){ kept++; continue; }
+    const n = addTags(k, words);
+    if(n){ added += n; songs++; changed.push(k); }
+    delete NOTES[k];
+  }
+  saveNotes(true); saveTags(changed);
+  return [added, songs, kept];
+}
+let lastRemoved = null; // {k, t, at} for “Undo”
+function removeTag(i, t){
+  const s = sec(current).songs[i], k = key(s), have = getTags(s), at = have.indexOf(t);
+  if(at < 0) return;
+  const left = have.filter(x=>x!==t);
+  if(left.length) TAGS[k] = left; else delete TAGS[k];
+  lastRemoved = {k, t, at};
+  saveTags([k]); refresh('note-'+current+'-'+i);
+  $('msg').innerHTML = `Tag #${esc(t)} removed <button class="btn lyr" id="untagundo">Undo</button>`;
+}
+function undoRemoveTag(){
+  if(!lastRemoved) return;
+  const {k, t, at} = lastRemoved, have = TAGS[k] || []; lastRemoved = null;
+  if(!have.includes(t)) TAGS[k] = [...have.slice(0, at), t, ...have.slice(at)];
+  saveTags([k]); refresh();
+}
+function setFilter(t){
+  tagFilter = tagFilter===t ? '' : t;
+  refresh();
+  // a click deep in the list: bring the (now shorter) list top under the sticky player
+  const cloud = $('cloud');
+  if(!cloud.firstChild) return;
+  const top = cloud.getBoundingClientRect().top - document.querySelector('.player').offsetHeight - 8;
+  if(top < 0) window.scrollBy({top, behavior:'smooth'});
+  const on = cloud.querySelector('.tag.on, .tag'); if(on) on.focus({preventScroll:true});
+}
+const tagLink = (t, extra='') => `<button class="tag${t===tagFilter?' on':''}" data-tag="${esc(t)}" aria-pressed="${t===tagFilter}" title="${t===tagFilter?'Show all songs':'Show only the songs with this tag'}">#${esc(t)}${extra}</button>`;
+function renderCloud(){
+  const count = {};
+  for(const x of sec(current).songs) if(!isHidden(current, x)) for(const t of getTags(x)) count[t] = (count[t]||0) + 1;
+  const all = Object.keys(count).sort((a,b)=>count[b]-count[a] || a.localeCompare(b, 'en'));
+  if(tagFilter && !count[tagFilter]) all.unshift(tagFilter);
+  $('cloud').innerHTML = !all.length ? '' : (tagFilter ? 'Filter:' : 'Tags:') + ' '
+    + all.map(t => tagLink(t, `<span class="n">${count[t]||0}</span>`)).join('')
+    + (tagFilter ? ` <button class="tagx" data-tag="${esc(tagFilter)}" title="Show all songs">✕ clear</button>` : '');
+}
+// Hidden songs: kept in the browser and, when opened via server.ps1, in hidden.json next to the page
+let HIDDEN = loadObj('music-hidden');
+const hkey = (secId, s) => secId + ' | ' + key(s);
+const isHidden = (secId, s) => !!HIDDEN[hkey(secId, s)];
+// songs with a translation come first, search-link-only ones last (see rank); order inside a group is kept
+// with a tag chosen only its songs count, in the tab counters, the list and the player queue
+const visible = secId => sec(secId).songs.map((s,i)=>({s,i})).filter(({s})=>!isHidden(secId, s) && (!tagFilter || getTags(s).includes(tagFilter)))
+  .sort((x,y)=> sec(secId).nolyr ? 0 : rank(x.s)-rank(y.s) || x.i-y.i);
+function saveHidden(){
+  try { localStorage.setItem('music-hidden', JSON.stringify(HIDDEN)); } catch(e) {}
+  if(location.protocol.startsWith('http')) fetch('/hidden', {method:'POST', body:JSON.stringify(HIDDEN, null, 1)}).catch(()=>{});
+}
+function hide(i, back){
+  const s = sec(current).songs[i], k = hkey(current, s);
+  if(back) delete HIDDEN[k]; else HIDDEN[k] = {sec:current, t:s.t, a:s.a};
+  saveHidden(); renderTabs(); renderList();
+  if(back) updateMsg();
+  else $('msg').innerHTML = `Removed from the shelf: ${esc(s.t)} <button class="btn lyr" id="undo" data-i="${i}">Undo</button>`;
+}
+function updateMsg(){
+  const n = sec(current).songs.filter(s=>getNote(s)).length, t = sec(current).songs.filter(s=>getTags(s).length).length;
+  $('msg').textContent = [n ? 'Notes in this section: '+n : '', t ? 'songs with tags: '+t : ''].filter(Boolean).join(' · ');
+}
+
+function renderTabs(){
+  $('tabs').innerHTML = SECTIONS.map(x=>`<button class="tab"${x.id===current?' aria-current="true"':''} data-id="${x.id}" title="Section “${esc(x.name)}”: ${visible(x.id).length} song${visible(x.id).length===1?'':'s'}"><span>${esc(x.name)}</span><span class="n">${visible(x.id).length}</span></button>`).join('');
+}
+// “#evening” finds the tag evening; a curly apostrophe matches the straight one tags are kept with
+const searchTerm = () => $('q').value.trim().toLowerCase().replace(/^#/,'').replace(/’/g,"'");
+const matches = (s, term) => !term || (s.t+' '+s.a+' '+getTags(s).join(' ')).toLowerCase().includes(term);
+function renderList(){
+  // the number is the song's place in the section, so it stays the same while searching
+  const term = searchTerm();
+  const rows = visible(current).map((r,n)=>({...r,n})).filter(({s})=>matches(s, term));
+  renderCloud();
+  $('list').innerHTML = rows.length ? rows.map(({s,i,n})=>{
+    const on = playing && playing.sec===current && playing.i===i;
+    const play = s.yt ? `<button class="btn ico play" data-i="${i}" title="Play" aria-label="Play: ${esc(s.t)}">${ICON.play}</button>`
+                      : `<a class="btn ico yt need" href="${ytSearch(s)}" target="_blank" rel="noopener" title="No video yet: find it on YouTube" aria-label="Find on YouTube">${ICON.yt}</a>`;
+    const open = openLy && openLy.sec===current && openLy.i===i;
+    const k = srcOf(s);
+    const lyr = sec(current).nolyr ? '' : k ?`<button class="btn lyr" data-ly="${i}" aria-expanded="${!!open}" title="${open?'Hide the lyrics':k==='tx'?'Show the lyrics':'Show the lyrics from '+SRC[k]}">${k==='tx'?'Lyrics':SRC[k]} ${open?'▴':'▾'}</button>`
+                     : `<a class="btn lyr need" href="${genius(s)}" target="_blank" rel="noopener" title="No lyrics on the page: opens a Genius search">genius ↗</a>`;
+    return `<li class="row${on?' playing':''}" data-i="${i}"><span class="num">${n+1}</span>${play}
+      <div class="meta${!sec(current).nolyr && k ? ' click' : ''}" ${!sec(current).nolyr && k ? `data-ly="${i}" ` : ''}title="${esc(s.t)} — ${esc(s.a)}${!sec(current).nolyr && k ? (open ? '\nClick to hide the lyrics' : '\nClick to open the lyrics') : ''}"><span class="t">${esc(s.t)}</span><span class="a">${esc(s.a)}</span>${s.demo?'<span class="demo" title="A sample song: it goes away when your own songs are added">sample</span>':''}</div>
+      ${getTags(s).length ? `<div class="tags">${getTags(s).map(t=>`<span class="tagw">${tagLink(t)}<button class="tagx" data-untag="${esc(t)}" data-i="${i}" title="Remove the tag #${esc(t)} from this song" aria-label="Remove the tag ${esc(t)}">×</button></span>`).join('')}</div>` : ''}
+      <input class="note" id="note-${current}-${i}" data-i="${i}" placeholder="Note · Enter → tags" title="A note on the song. Enter turns its words into tags" value="${esc(getNote(s))}">
+      <div class="acts">${lyr}<button class="btn ico x" data-hide="${i}" title="Remove the song from the shelf&#10;The song leaves the list for good. Changed your mind? Press “Undo” in the message that appears" aria-label="Remove the song from the shelf">✕</button></div>
+      ${open ? lyrPanel(s) : ''}</li>`;
+  }).join('') : `<li class="empty">${tagFilter && !term ? 'No songs in this section have the tag #'+esc(tagFilter) : 'Nothing found'}</li>`;
+  const box = document.querySelector('.lyrtext'); if(box) fillLyr(box);
+}
+// Via server.ps1: our own block with original + translation lines; opened as a file: only lrclib (and lyrsense in a frame)
+const ONLINE = location.protocol.startsWith('http');
+// tx: text stored in the page itself (traditional chants or a text the user sent), same [original, translation] lines
+// LRCLIB answers the page directly (also as a file); the other sites only through server.ps1
+const lyrPanel = s => {
+  if(s.tx) return `<div class="lyrbox"><div class="lyrtext" data-ly="${esc(txKey(s))}"></div></div>`;
+  const k = srcOf(s), p = k+':'+s[k], site = SRC[k];
+  const link = k==='lr' ? 'https://lrclib.net/' : srcUrl(k, s);
+  const live = ONLINE || k==='lr';
+  const body = live ? `<div class="lyrtext" data-ly="${esc(p)}" data-link="${link}" data-site="${site}">Loading the lyrics…</div>`
+    : k==='ly' ? `<iframe src="https://lyrsense.com/${s.ly}#songFlexLines" title="Lyrics and translation: ${esc(s.t)}" loading="lazy"></iframe>`
+    : `<div class="lyrtext">Lyrics from ${site} show when the music is opened with “Start music.bat” (on a Mac, “Start music.command”).</div>`;
+  return `<div class="lyrbox">${body}${live ? '' : `<a href="${link}" target="_blank" rel="noopener" title="Open the song page on ${site}">${site} ↗</a>`}</div>`;
+};
+const LYR = {}; // 'src:path' -> [[original, translation] | null for a blank line]; translation '' when the site has none
+const txKey = s => { const k = 'tx:'+key(s); LYR[k] = s.tx; return k; };
+const lyrCol = (p, k) => LYR[p].map(l => l ? l[k] : '').join('\n').replace(/\n{3,}/g, '\n\n').trim();
+const plainLines = text => text.replace(/\r/g,'').split('\n').map(l => l.trim())
+  .filter(l => !/^\[[^\]]*\]$/.test(l)) // section tags like [Chorus]
+  .map(l => l ? [l, ''] : null).filter((l,i,a) => l || (i && a[i-1]));
+async function proxied(src, path){
+  const r = await fetch('/lyr?'+(src ? 'src='+src+'&' : '')+'p='+encodeURIComponent(path));
+  if(r.status===404) throw 'old';
+  if(r.status===400) throw (await r.text())==='bad-id' ? 'bad' : 'old'; // an old server.ps1 answers 400 to sources it does not know
+  if(!r.ok) throw 0;
+  return new DOMParser().parseFromString(await r.text(), 'text/html');
+}
+const LOAD = {
+  ly: async p => [...(await proxied('', p)).querySelectorAll('#songFlexLines .songTextLine')].map(l => l.classList.contains('songTextLine--empty') ? null
+    : [l.querySelector('.songTextLine__original')?.textContent.trim() || '', l.querySelector('.songTextLine__translation')?.textContent.trim() || '']),
+  am: async p => [...(await proxied('am', p)).querySelectorAll('#click_area .string_container, #click_area .empty_container')].map(l => l.classList.contains('empty_container') ? null
+    : [l.querySelector('.original')?.textContent.trim() || '', l.querySelector('.translate')?.textContent.trim() || '']),
+  lr: async id => { const r = await fetch('https://lrclib.net/api/get/'+id); if(!r.ok) throw 0; return plainLines((await r.json()).plainLyrics || ''); },
+  // Songlations: after the “Lyrics Translation” heading every Spanish verse is an italic paragraph followed by its English
+  // paragraph; a verse and its translation are paired line by line. Notes in square brackets ([Chorus…]) stand alone,
+  // labels (“Chorus:”) and dash rules are dropped, plain paragraphs with no Spanish verse before them are comments
+  sl: async p => {
+    const body = (await proxied('sl', p)).querySelector('.entry-content');
+    if(!body) return [];
+    const lines = el => { const c = el.cloneNode(true); c.querySelectorAll('br').forEach(b => b.replaceWith('\n'));
+      return c.textContent.split('\n').map(l => l.replace(/\s+/g,' ').trim()).filter(l => l && !/^[-—–_=*~.]+$/.test(l) && !/^[^\s:]{1,20}:$/.test(l)); };
+    const len = el => el.textContent.replace(/\s/g,'').length;
+    const italic = el => len(el) > 0 && [...el.querySelectorAll('i, em')].reduce((n, x) => n + len(x), 0) / len(el) > .5;
+    const out = []; let started = false, orig = null;
+    const flush = tr => { if(!orig) return; if(out.length) out.push(null);
+      for(let i = 0; i < Math.max(orig.length, tr.length); i++) out.push([orig[i] || '', tr[i] || '']); orig = null; };
+    for(const el of body.children){
+      if(/^H[1-6]$/.test(el.tagName)){ if(started && out.length) break; if(/translation|lyrics/i.test(el.textContent)) started = true; continue; }
+      if(el.tagName !== 'P') continue;
+      const t = el.textContent.replace(/\s+/g,' ').trim();
+      if(!started){ if(!italic(el)) continue; started = true; }
+      if(/^\[.*\]$/.test(t)){ flush([]); if(out.length) out.push(null); out.push([t, '']); }
+      else if(italic(el)){ flush([]); orig = lines(el); }
+      else if(orig) flush(lines(el));
+    }
+    flush([]);
+    return out;
+  },
+  // Color Coded Lyrics: columns of romanization, the original script and the English translation (a table on older pages,
+  // side-by-side blocks on newer ones); the original and the translation are paired verse by verse, line by line
+  cc: async p => {
+    const doc = await proxied('cc', p);
+    const ORIG = /^(korean|hangul|kanji|japanese|original|chinese|hanzi)$/i, TR = /^(translation|english)$/i;
+    let o = null, tr = null;
+    for(const table of doc.querySelectorAll('table')){
+      const heads = [...table.querySelectorAll('th')].map(h => h.textContent.trim());
+      const io = heads.findIndex(h => ORIG.test(h)), it = heads.findIndex(h => TR.test(h));
+      const row = io < 0 || it < 0 ? null : [...table.querySelectorAll('tr')].find(r => r.querySelectorAll('td').length > Math.max(io, it));
+      if(row){ o = row.querySelectorAll('td')[io]; tr = row.querySelectorAll('td')[it]; break; }
+    }
+    if(!o) for(const col of doc.querySelectorAll('.wp-block-column')){
+      const h = col.querySelector('p')?.textContent.trim() || '';
+      if(ORIG.test(h)) o = col; else if(TR.test(h)) tr = col;
+    }
+    if(!o || !tr) return [];
+    const verses = el => {
+      const c = el.cloneNode(true);
+      const head = c.querySelector('p'); if(head && (ORIG.test(head.textContent.trim()) || TR.test(head.textContent.trim()))) head.remove();
+      c.querySelectorAll('br').forEach(b => b.replaceWith('\n'));
+      c.querySelectorAll('p, div').forEach(e => { e.before('\n\n'); e.after('\n\n'); });
+      return c.textContent.split(/\n\s*\n/).map(v => v.split('\n').map(l => l.replace(/\s+/g,' ').trim()).filter(Boolean)).filter(v => v.length);
+    };
+    const vo = verses(o), vt = verses(tr), out = [];
+    for(let i = 0; i < Math.max(vo.length, vt.length); i++){
+      const a = vo[i] || [], b = vt[i] || [];
+      if(out.length) out.push(null);
+      for(let j = 0; j < Math.max(a.length, b.length); j++) out.push([a[j] || '', b[j] || '']);
+    }
+    return out;
+  },
+  // La Coccinelle: every line is <strong>original</strong><br><em>French translation</em>, one paragraph per verse;
+  // the first verse is the title and its translation
+  lc: async p => {
+    const doc = await proxied('lc', p), out = [];
+    for(const para of doc.querySelectorAll('.text .inner p')){
+      const pairs = [];
+      for(const s of para.querySelectorAll('strong')){
+        let n = s.nextSibling;
+        while(n && (n.nodeName==='BR' || (n.nodeType===3 && !n.textContent.trim()))) n = n.nextSibling;
+        pairs.push([s.textContent.trim(), n && n.nodeName==='EM' ? n.textContent.trim() : '']);
+      }
+      if(!pairs.length) continue;
+      if(out.length) out.push(null);
+      out.push(...pairs);
+    }
+    return out;
+  },
+  // Lyrical Brazil: one paragraph per verse, every line is “Portuguese // English”. Paragraphs without such lines
+  // (the heading, the video, the commentary after the lyrics) are skipped; older posts of the blog keep the two
+  // languages in separate blocks and are not used
+  lb: async p => {
+    const body = (await proxied('lb', p)).querySelector('.entry-content'), out = [];
+    if(!body) return out;
+    for(const el of body.children){
+      if(el.tagName !== 'P') continue;
+      const c = el.cloneNode(true); c.querySelectorAll('br').forEach(b => b.replaceWith('\n'));
+      const lines = c.textContent.split('\n').map(l => l.replace(/\s+/g,' ').trim()).filter(Boolean);
+      if(out.length && /^[—–-]\s*(commentary|interpretation)/i.test(lines[0] || '')) break;
+      if(!lines.some(l => /\S\s*\/\/\s*\S/.test(l)) || lines.some(l => /https?:\/\//.test(l))) continue;
+      if(out.length) out.push(null);
+      for(const l of lines){ const i = l.indexOf('//'); out.push(i < 0 ? [l, ''] : [l.slice(0, i).trim(), l.slice(i + 2).trim()]); }
+    }
+    return out;
+  },
+  // “Fabrizio De André in English”: a table with the Italian text in the left cell and the English one in the right cell,
+  // each in the cell's first <span>, lines split by <br>, verses by an empty line; paired verse by verse, line by line
+  da: async p => {
+    const row = [...(await proxied('da', p)).querySelectorAll('.post-body table tr')].find(r => r.children.length >= 2);
+    if(!row) return [];
+    const verses = td => {
+      const el = td.querySelector('span') || td, c = el.cloneNode(true);
+      // line ends of the page source are not line ends of the song: only <br> is
+      const w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT); for(let n; (n = w.nextNode()); ) n.textContent = n.textContent.replace(/\s+/g, ' ');
+      c.querySelectorAll('br').forEach(b => b.replaceWith('\n'));
+      return c.textContent.split(/\n\s*\n/).map(v => v.split('\n').map(l => l.trim()).filter(Boolean)).filter(v => v.length);
+    };
+    const vo = verses(row.children[0]), vt = verses(row.children[1]), out = [];
+    for(let i = 0; i < Math.max(vo.length, vt.length); i++){
+      const a = vo[i] || [], b = vt[i] || [];
+      if(out.length) out.push(null);
+      for(let j = 0; j < Math.max(a.length, b.length); j++) out.push([a[j] || '', b[j] || '']);
+    }
+    return out;
+  },
+  // Vagalume, the translation page: every line is a block “orig … lineN” and its Portuguese translation “trad … lineN”
+  // with the same number; “break” blocks are the empty lines between verses, line 0 is the title
+  vg: async p => {
+    const doc = await proxied('vg', p), out = [], tr = {};
+    const num = e => +(e.className.match(/\bline(\d+)/) || [0, -1])[1];
+    const text = e => e.textContent.replace(/\s+/g,' ').trim();
+    doc.querySelectorAll('#lyricsPair .trad').forEach(e => { tr[num(e)] = text(e); });
+    for(const e of [...doc.querySelectorAll('#lyricsPair .orig')].sort((a, b) => num(a) - num(b))){
+      if(e.classList.contains('songTitle')) continue;
+      if(e.classList.contains('break') || !text(e)){ if(out.length && out[out.length - 1]) out.push(null); continue; }
+      out.push([text(e), tr[num(e)] || '']);
+    }
+    return out;
+  },
+};
+async function fillLyr(box){
+  const p = box.dataset.ly; if(!p) return;
+  try {
+    if(!LYR[p]){
+      const i = p.indexOf(':');
+      LYR[p] = await LOAD[p.slice(0,i)](p.slice(i+1));
+      if(!LYR[p].some(Boolean)) { delete LYR[p]; throw 0; }
+    }
+    if(!box.isConnected) return;
+    const two = LYR[p].some(l => l && l[1]);
+    const cp = (n, tip) => `<button class="btn ico c${n}" data-copy="${n}" title="${tip}" aria-label="${tip}">${ICON.copy}</button>`;
+    const site = box.dataset.link ? `<a class="lyrsrc" href="${box.dataset.link}" target="_blank" rel="noopener" title="Open the song page on ${box.dataset.site}">${box.dataset.site} ↗</a>` : '';
+    box.innerHTML = `<div class="lyrcols${two?'':' one'}"><div class="lyrhd">${two ? cp(0,'Copy the original to the clipboard')+cp(1,'Copy the translation to the clipboard') : cp(0,'Copy the lyrics to the clipboard')}</div>${LYR[p].map(l => l ? `<span class="o">${esc(l[0])}</span>${two?`<span class="tr">${esc(l[1])}</span>`:''}` : '<span class="gap"></span>').join('')}</div>${site}`;
+  } catch(e) {
+    if(!box.isConnected) return;
+    box.textContent = e==='old'
+      ? 'The music was started by an older version. Close the “Music” window and run “Start music.bat” again (on a Mac, “Start music.command”).'
+      : e==='bad' ? 'The lyrics address of this song is written wrong in songs.js. Ask your AI assistant to fix it. '
+      : 'Could not load the lyrics. ';
+    if(e!=='old' && box.dataset.link) box.insertAdjacentHTML('beforeend', `<a href="${box.dataset.link}" target="_blank" rel="noopener">Open on ${box.dataset.site} ↗</a>`);
+  }
+}
+function toggleLy(i){
+  openLy = openLy && openLy.sec===current && openLy.i===i ? null : {sec:current, i};
+  renderList();
+  if(openLy){
+    // the sticky player covers the top of the page: stop the row right under it
+    document.documentElement.style.setProperty('--ph', getComputedStyle($('player')).position==='sticky' ? $('player').offsetHeight+'px' : '0px');
+    document.querySelector(`#list .row[data-i="${i}"]`)?.scrollIntoView({block:'start', behavior:'smooth'});
+  }
+}
+let ytErrors = 0; // videos in a row that would not open
+function play(secId, i){
+  const s = sec(secId).songs[i]; if(!s || !s.yt) return;
+  playing = {sec:secId, i, pos:queue(secId).indexOf(i)};
+  // a player clicked again before it was ready has no destroy() yet
+  if(ytp) { try { ytp.destroy(); } catch(e) {} ytp = null; }
+  if(window.YT && YT.Player){
+    $('screen').innerHTML = '<div id="ytp"></div>';
+    ytp = new YT.Player('ytp', {videoId:s.yt, playerVars:{autoplay:1, rel:0},
+      events:{onStateChange:e=>{ if(e.data===YT.PlayerState.PLAYING) ytErrors = 0; if(e.data===YT.PlayerState.ENDED) playNext(); },
+        // a video that cannot be embedded is skipped, but after three in a row the player stops instead of running through the list
+        onError:()=>{ if(++ytErrors < 3) return playNext(); ytErrors = 0; $('msg').textContent = 'Several videos in a row did not open. Open the song on YouTube: the button on the right under the video.'; }}});
+  } else $('screen').innerHTML = `<iframe src="https://www.youtube.com/embed/${s.yt}?autoplay=1&rel=0" allow="autoplay; encrypted-media; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+  $('now').innerHTML = `${esc(s.t)}<small>${esc(s.a)}</small>`;
+  const ext = $('ext'); ext.href = 'https://www.youtube.com/watch?v='+s.yt; ext.hidden = false;
+  // toggle highlight in place so an open lyrics frame is not reloaded
+  document.querySelectorAll('#list .row').forEach(r=>r.classList.toggle('playing', secId===current && +r.dataset.i===i));
+}
+// After a song ends (or cannot be embedded) the next one in the tab starts; after the last one it stays quiet
+// both follow the order the list shows (see visible)
+// with a search typed, only the songs found (in the open section)
+const queue = secId => { const term = secId===current ? searchTerm() : '';
+  return visible(secId).filter(({s})=>s.yt && matches(s, term)).map(({i})=>i); };
+// the playing song left the list (hidden, or outside a new filter/search): the song now at its place comes next
+function playNext(){
+  if(!playing) return;
+  const q = queue(playing.sec), n = q.indexOf(playing.i), at = n<0 ? Math.max(0, playing.pos) : n+1;
+  if(at < q.length) play(playing.sec, q[at]);
+}
+function step(d){
+  if(!playing) return;
+  const q = queue(playing.sec); if(!q.length) return;
+  const n = q.indexOf(playing.i), from = n<0 ? Math.max(0, playing.pos) - (d>0 ? 1 : 0) : n;
+  play(playing.sec, q[((from+d)%q.length+q.length)%q.length]);
+}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('.tab'); if(b){current=b.dataset.id; location.hash=current; renderTabs(); renderList(); updateMsg();}});
+$('list').addEventListener('click',e=>{
+  const b=e.target.closest('button.play'); if(b) play(current,+b.dataset.i);
+  // the lyrics button and the song name (title + artist) both open the lyrics
+  const l=e.target.closest('button[data-ly], .meta[data-ly]'); if(l) toggleLy(+l.dataset.ly);
+  const h=e.target.closest('button[data-hide]'); if(h) hide(+h.dataset.hide);
+  const c=e.target.closest('button[data-copy]');
+  if(c){
+    copyText(lyrCol(c.closest('.lyrtext').dataset.ly, +c.dataset.copy), 0, c.dataset.copy==='0' ? 'Original copied' : 'Translation copied');
+    c.textContent = '✓'; setTimeout(()=>{ c.innerHTML = ICON.copy; }, 1500);
+  }
+});
+$('msg').addEventListener('click',e=>{const u=e.target.closest('#undo'); if(u) hide(+u.dataset.i, true);});
+$('prev').onclick=()=>step(-1); $('next').onclick=()=>step(1);
+$('q').addEventListener('input',renderList);
+// phone layout: the magnifier opens the search field and puts the cursor in it; an empty field folds back
+const sbox = $('sbox'), qbtn = $('qbtn');
+const openSearch = on => { sbox.classList.toggle('open', on); qbtn.setAttribute('aria-expanded', on); };
+qbtn.addEventListener('click', () => { openSearch(true); $('q').focus(); });
+$('q').addEventListener('blur', () => { if(!$('q').value) openSearch(false); });
+$('qx').addEventListener('mousedown', e => e.preventDefault());
+$('qx').addEventListener('click', () => { $('q').value=''; renderList(); openSearch(true); $('q').focus(); });
+if($('q').value) openSearch(true);
+$('list').addEventListener('input',e=>{const f=e.target.closest('.note'); if(f) setNote(sec(current).songs[+f.dataset.i], f.value);});
+// tag links (in rows and in the cloud) filter; × removes one tag from one song
+document.addEventListener('click',e=>{
+  const u=e.target.closest('[data-untag]'); if(u){ removeTag(+u.dataset.i, u.dataset.untag); return; }
+  const t=e.target.closest('[data-tag]'); if(t){ setFilter(t.dataset.tag); return; }
+  if(e.target.closest('#untagundo')) undoRemoveTag();
+});
+function tagsDone([added, songs, kept], none, where=''){
+  const left = kept ? `no words for tags, left as they were: ${kept}` : '';
+  $('msg').textContent = [added ? `New tags${where}: ${added} (songs: ${songs})` : none, left].filter(Boolean).join(' · ');
+}
+// the button takes the notes of every tab, as asked: all comments become tags at once
+$('totags').addEventListener('click',()=>{
+  if(!Object.keys(NOTES).length){ $('msg').textContent='No notes: type some words in the field under a song'; return; }
+  const r = notesToTags();
+  refresh();
+  tagsDone(r, r[2] && !r[0] ? '' : 'No new tags: all the words were tags already', ' in all sections');
+});
+// Enter in a note field: only this song's words become tags, the cursor stays in its field
+$('list').addEventListener('keydown',e=>{
+  const f=e.target.closest('.note'); if(!f || e.key!=='Enter' || e.isComposing || e.keyCode===229) return;
+  e.preventDefault();
+  const s = sec(current).songs[+f.dataset.i]; setNote(s, f.value);
+  if(!getNote(s)) return;
+  if(!parseTags(getNote(s)).length){ $('msg').textContent = 'No words for tags here, the note is left as it is'; return; }
+  const r = notesToTags([key(s)]);
+  refresh(f.id);
+  tagsDone(r, 'These words are already tags');
+});
+const noteLine = s => `${s.t} - ${s.a}` + (getNote(s) ? ` (${getNote(s)})` : '') + (getTags(s).length ? ' ' + getTags(s).map(t=>'#'+t).join(' ') : '');
+const hasNotes = s => getNote(s) || getTags(s).length;
+function copyText(text, count, label){
+  const done = ()=>{ $('msg').textContent = label || 'Songs copied: '+count; };
+  const fallback = ()=>{ const t=document.createElement('textarea'); t.value=text; document.body.appendChild(t); t.select(); try{document.execCommand('copy'); done();}catch(e){$('msg').textContent='Could not copy';} t.remove(); };
+  if(navigator.clipboard) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+}
+$('copyall').addEventListener('click',()=>{
+  let count=0; const blocks=[];
+  for(const x of SECTIONS){
+    const lines = x.songs.filter(hasNotes).map(noteLine);
+    if(lines.length){ count+=lines.length; blocks.push(x.name+':\n'+lines.join('\n')); }
+  }
+  if(!count){ $('msg').textContent='No notes in any section yet'; return; }
+  copyText(blocks.join('\n\n'), count);
+});
+$('copy').addEventListener('click',()=>{
+  const lines = sec(current).songs.filter(hasNotes).map(noteLine);
+  if(!lines.length){ $('msg').textContent='No notes in this section: type some words in a song\'s field'; return; }
+  copyText(lines.join('\n'), lines.length);
+});
+// hidden.json is the truth when it has anything; this browser's copy only fills an empty file (first run)
+if(location.protocol.startsWith('http')) fetch('/hidden').then(r=>r.ok?r.json():null).then(h=>{
+  if(!h || typeof h!=='object' || Array.isArray(h)) return;
+  if(!Object.keys(h).length){ if(Object.keys(HIDDEN).length) saveHidden(); return; }
+  const changed = JSON.stringify(h)!==JSON.stringify(HIDDEN);
+  HIDDEN = h; try { localStorage.setItem('music-hidden', JSON.stringify(HIDDEN)); } catch(e) {}
+  if(changed){ renderTabs(); renderList(); }
+}).catch(()=>{});
+// file notes win over this browser's copy only where the browser has none, so nothing typed here is lost
+if(location.protocol.startsWith('http')) fetch('/notes').then(r=>r.ok?r.json():{}).then(n=>{
+  if(!n || typeof n!=='object' || Array.isArray(n)) n = {};
+  const merged = {...n, ...NOTES}, changed = JSON.stringify(merged)!==JSON.stringify(NOTES) || Object.keys(merged).length!==Object.keys(n).length;
+  NOTES = merged;
+  if(changed){ saveNotes(); renderList(); updateMsg(); }
+}).catch(()=>{});
+// tags: tags.json is the truth (see syncTags); this browser's copy only fills an empty file
+syncTags(true);
+if(sec(location.hash.slice(1))) current = location.hash.slice(1);
+// the video can be made smaller or larger by dragging the strip under it; the height lives in localStorage
+{
+  const scr = $('screen'), grip = $('grip'), KEY = 'music-video-h';
+  const setH = px => {
+    if(!px){ scr.classList.remove('sized'); scr.style.removeProperty('--sh'); grip.setAttribute('aria-valuetext', 'normal'); return; }
+    px = Math.round(Math.max(120, Math.min(px, innerHeight * .8)));
+    scr.style.setProperty('--sh', px+'px'); scr.classList.add('sized');
+    grip.setAttribute('aria-valuenow', px); grip.setAttribute('aria-valuetext', px+' pixels');
+  };
+  let saved = 0; try { saved = +localStorage.getItem(KEY) || 0; } catch(e) {}
+  setH(saved);
+  const save = () => { try { scr.classList.contains('sized') ? localStorage.setItem(KEY, scr.offsetHeight) : localStorage.removeItem(KEY); } catch(e) {} };
+  grip.addEventListener('pointerdown', e => {
+    e.preventDefault(); grip.setPointerCapture(e.pointerId);
+    const y0 = e.clientY, h0 = scr.offsetHeight; document.body.classList.add('resizing');
+    const move = ev => setH(h0 + ev.clientY - y0);
+    const up = () => { grip.removeEventListener('pointermove', move); document.body.classList.remove('resizing'); save(); };
+    grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', up, {once:true}); grip.addEventListener('pointercancel', up, {once:true});
+  });
+  grip.addEventListener('dblclick', () => { setH(0); save(); });
+  grip.addEventListener('keydown', e => {
+    const d = {ArrowUp:-30, ArrowDown:30}[e.key]; if(!d) return;
+    e.preventDefault(); setH(scr.offsetHeight + d); save();
+  });
+}
+// demo:true marks the sample songs shipped with the kit; the banner disappears once they are deleted
+{ const d = SECTIONS.reduce((n,x)=>n+x.songs.filter(s=>s.demo).length, 0);
+  if(d){ $('demo').hidden = false; $('demotxt').textContent = `The shelf now holds ${d} sample songs, marked with an orange label. They show how the page works. When you ask any AI assistant to add your songs, the samples go away.`; } }
+// help window: “?” on the sample banner opens it; ✕, Esc or a click on the dimmed page closes it
+{ const dlg = $('help');
+  $('helpfile').hidden = location.protocol.startsWith('http');
+  $('helpbtn').addEventListener('click', () => dlg.showModal());
+  $('helpx').addEventListener('click', () => dlg.close());
+  $('promptcopy').addEventListener('click', e => { const b = e.currentTarget;
+    const done = () => { b.textContent = 'Copied ✓'; setTimeout(() => { b.textContent = 'Copy'; }, 1800); };
+    const text = $('prompttxt').textContent;
+    const fallback = () => { const r = document.createRange(); r.selectNodeContents($('prompttxt')); getSelection().removeAllRanges(); getSelection().addRange(r); try { document.execCommand('copy'); done(); } catch(x) {} };
+    if(navigator.clipboard) navigator.clipboard.writeText(text).then(done, fallback); else fallback(); });
+  const outside = e => { const r = dlg.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
+  let downOut = false;
+  dlg.addEventListener('pointerdown', e => { downOut = e.target === dlg && outside(e); });
+  dlg.addEventListener('click', e => { if(e.target === dlg && downOut && outside(e)) dlg.close(); downOut = false; }); }
+renderTabs(); renderList(); updateMsg();
+</script>
+</body>
+</html>

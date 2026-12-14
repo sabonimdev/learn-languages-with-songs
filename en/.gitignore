@@ -1,0 +1,16 @@
+# The user's own data: appears by itself, different for everyone
+notes.json
+tags.json
+hidden.json
+
+# Temporary files of the AI assistant (searching videos in batches etc.)
+tools/found_*.json
+*.tmp
+
+# Python
+__pycache__/
+*.pyc
+
+# Windows
+Thumbs.db
+desktop.ini

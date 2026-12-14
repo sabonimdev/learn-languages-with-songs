@@ -1,0 +1,19 @@
+# Release archives: made by build.py, attached to a release, not kept in the repository
+dist/
+
+# The user's own data: appears by itself, different for everyone
+notes.json
+tags.json
+hidden.json
+
+# Temporary files of the AI assistant
+tools/found_*.json
+*.tmp
+
+# Python
+__pycache__/
+*.pyc
+
+# Windows
+Thumbs.db
+desktop.ini

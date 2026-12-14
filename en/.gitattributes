@@ -1,0 +1,13 @@
+# Windows scripts must keep CRLF line ends, otherwise .bat and PowerShell 5.1 may break
+*.bat  text eol=crlf
+*.ps1  text eol=crlf
+
+*.html text eol=lf
+*.js   text eol=lf
+*.md   text eol=lf
+*.py   text eol=lf
+*.json text eol=lf
+
+*.png  binary
+*.jpg  binary
+*.gif  binary

@@ -1,0 +1,16 @@
+# Личные данные пользователя: появляются сами, у каждого свои
+notes.json
+tags.json
+hidden.json
+
+# Промежуточные файлы нейросети (поиск видео пачками и т.п.)
+tools/found_*.json
+*.tmp
+
+# Python
+__pycache__/
+*.pyc
+
+# Windows
+Thumbs.db
+desktop.ini
